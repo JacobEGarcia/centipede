@@ -1,0 +1,104 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Millipede Garden</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#0d0c09;display:flex;flex-direction:column;align-items:center;min-height:100vh;font-family:Inter,sans-serif;color:#ece5d2}
+h1{font-family:Fraunces,serif;font-weight:500;font-size:22px;margin:22px 0 2px;letter-spacing:.06em}
+.sub{font-family:'IBM Plex Mono',monospace;font-size:11px;color:#948b74;margin-bottom:14px}
+#frame{border:1px solid #2c2820;border-radius:10px;padding:14px;background:#13110c;box-shadow:0 12px 50px rgba(0,0,0,.6)}
+canvas{display:block;background:#0b0a07;border-radius:4px}
+.keys{font-family:'IBM Plex Mono',monospace;font-size:11px;color:#948b74;margin-top:12px}
+.keys b{color:#ece5d2;font-weight:500}
+</style></head><body>
+<h1>MILLIPEDE GARDEN</h1><div class="sub">a garden-pest arcade study · rebuilt by hand</div>
+<div id="frame"><canvas id="c" width="640" height="700"></canvas></div>
+<div class="keys"><b>arrows</b> move · <b>space</b> fire · <b>enter</b> start</div>
+<script>
+const C=document.getElementById('c'),X=C.getContext('2d'),W=640,H=700,CELL=20,COLS=32,ROWS=33;
+const PLAY_ROWS=28;
+let mush,segs,dir,segY,bullets,px,py,score,lives,state,spider,flea,fleaTimer,parts;
+const R=(a,b)=>a+Math.random()*(b-a);
+function resetField(){mush=Array.from({length:COLS*ROWS},()=>0);
+ for(let i=0;i<34;i++){const c=(R(1,COLS-2)|0),r=(R(2,PLAY_ROWS-2)|0);mush[r*COLS+c]=4;}}
+function newWave(n){segs=[];for(let i=0;i<n;i++)segs.push({x:-i*CELL,y:0,dir:1});segY=0;fleaTimer=R(4,8);spider=null;flea=null;}
+function reset(){resetField();newWave(11);bullets=[];px=W/2;py=H-40;score=0;lives=3;state='title';parts=[];}
+reset();
+const keys={};addEventListener('keydown',e=>{keys[e.key]=true;if(e.key==='Enter'&&state!=='play'){if(lives<=0)reset();state='play';}if(e.key===' ')e.preventDefault();});
+addEventListener('keyup',e=>keys[e.key]=false);
+let last=0,acc=0,cd=0;
+function cellBlocked(cx,cy){if(cx<0||cx>=COLS||cy<0||cy>=ROWS)return true;return mush[cy*COLS+cx]>0;}
+function burst(x,y,n,col){for(let i=0;i<n;i++){const a=R(0,6.3),s=R(30,120);parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:R(.3,.7),col});}}
+function step(dt){
+ if(state!=='play')return;
+ cd-=dt;
+ const sp=240;
+ if(keys['ArrowLeft'])px-=sp*dt;if(keys['ArrowRight'])px+=sp*dt;
+ if(keys['ArrowUp'])py-=sp*dt;if(keys['ArrowDown'])py+=sp*dt;
+ px=Math.max(10,Math.min(W-10,px));py=Math.max(PLAY_ROWS*CELL,Math.min(H-14,py));
+ if(keys[' ']&&cd<=0){bullets.push({x:px,y:py-10});cd=.16;}
+ bullets.forEach(b=>b.y-=560*dt);bullets=bullets.filter(b=>b.y>-10&&!b.dead);
+ // bullet vs mushroom
+ for(const b of bullets){const cx=(b.x/CELL)|0,cy=(b.y/CELL)|0;
+  if(cx>=0&&cx<COLS&&cy>=0&&cy<ROWS&&mush[cy*COLS+cx]>0){mush[cy*COLS+cx]--;if(!mush[cy*COLS+cx])score+=1;b.dead=true;burst(b.x,b.y,4,'#c9b98a');}}
+ // centipede
+ const v=150;
+ segs.forEach(s=>{const nx=s.x+s.dir*v*dt;
+  const ahead=Math.max(0,Math.min(COLS-1,((nx+s.dir*12)/CELL)|0));
+  const cy=Math.max(0,Math.min(ROWS-1,(s.y/CELL)|0));
+  if(s.entered&&(nx<0||nx>W-CELL||cellBlocked(ahead,cy))){s.y=Math.min(PLAY_ROWS*CELL,s.y+CELL);s.dir*=-1;}
+  else s.x=nx;
+  if(!s.entered&&s.x>CELL)s.entered=true;});
+ // bullet vs segments
+ for(const b of bullets)for(let i=0;i<segs.length;i++){const s=segs[i];
+  if(Math.abs(b.x-s.x-10)<12&&Math.abs(b.y-s.y-10)<12){b.dead=true;score+=10;burst(s.x+10,s.y+10,8,'#8fbf7f');
+   const cy=(s.y/CELL)|0,cx=Math.max(0,Math.min(COLS-1,((s.x+10)/CELL)|0));mush[cy*COLS+cx]=4;
+   const tail=segs.splice(i+1).map(t=>({x:t.x,y:t.y,dir:-s.dir}));segs.splice(i);
+   setTimeout(()=>{},0);segs.push(...tail.map(t=>({...t})));break;}}
+ // flea
+ fleaTimer-=dt;
+ if(!flea&&fleaTimer<=0){flea={x:R(40,W-40),y:-10};fleaTimer=R(6,12);}
+ if(flea){flea.y+=260*dt;if(flea.y<H&&Math.random()<dt*6){const cx=(flea.x/CELL)|0,cy=(flea.y/CELL)|0;if(cy<ROWS-1)mush[cy*COLS+cx]=4;}
+  for(const b of bullets)if(Math.abs(b.x-flea.x)<10&&Math.abs(b.y-flea.y)<10){b.dead=true;score+=100;burst(flea.x,flea.y,10,'#d98a6a');flea=null;break;}
+  if(flea&&flea.y>H)flea=null;}
+ // spider
+ if(!spider&&Math.random()<dt*.08)spider={x:Math.random()<.5?-10:W+10,y:R(PLAY_ROWS*CELL+20,H-40),vx:R(60,120)*(Math.random()<.5?1:-1),ph:R(0,6)};
+ if(spider){spider.x+=spider.vx*dt;spider.y+=Math.sin(performance.now()/300+spider.ph)*90*dt;
+  spider.y=Math.max(PLAY_ROWS*CELL+10,Math.min(H-16,spider.y));
+  if(spider.x<-30||spider.x>W+30)spider=null;
+  else{for(const b of bullets)if(Math.hypot(b.x-spider.x,b.y-spider.y)<12){b.dead=true;score+=300;burst(spider.x,spider.y,14,'#d9b46a');spider=null;break;}}}
+ // player death
+ let dead=false;
+ for(const s of segs)if(Math.hypot(px-s.x-10,py-s.y-10)<16)dead=true;
+ if(spider&&Math.hypot(px-spider.x,py-spider.y)<16)dead=true;
+ if(flea&&Math.hypot(px-flea.x,py-flea.y)<14)dead=true;
+ if(dead){lives--;burst(px,py,20,'#ece5d2');px=W/2;py=H-40;newWave(11);
+  if(lives<=0)state='over';}
+ if(!segs.length)newWave(12);
+ parts.forEach(p=>{p.x+=p.vx*dt;p.y+=p.vy*dt;p.l-=dt;});parts=parts.filter(p=>p.l>0);}
+function drawMush(v,x,y){X.strokeStyle=v>=3?'#c9b98a':v===2?'#a8986e':'#7d7257';X.lineWidth=1.5;
+ X.beginPath();X.arc(x+10,y+9,7,Math.PI,0);X.stroke();X.beginPath();X.moveTo(x+10,y+9);X.lineTo(x+10,y+17);X.stroke();}
+function draw(){X.clearRect(0,0,W,H);
+ for(let i=0;i<COLS*ROWS;i++)if(mush[i])drawMush(mush[i],(i%COLS)*CELL,((i/COLS)|0)*CELL);
+ // centipede
+ segs.forEach((s,i)=>{X.strokeStyle=i===0?'#e8b34b':'#8fbf7f';X.lineWidth=1.6;
+  X.beginPath();X.arc(s.x+10,s.y+10,8,0,7);X.stroke();
+  if(i===0){X.fillStyle='#e8b34b';X.beginPath();X.arc(s.x+7,s.y+8,1.4,0,7);X.arc(s.x+13,s.y+8,1.4,0,7);X.fill();}});
+ if(flea){X.strokeStyle='#d98a6a';X.lineWidth=1.6;X.strokeRect(flea.x-6,flea.y-8,12,16);X.beginPath();X.moveTo(flea.x-6,flea.y-2);X.lineTo(flea.x+6,flea.y+2);X.stroke();}
+ if(spider){X.strokeStyle='#d9b46a';X.lineWidth=1.6;X.beginPath();X.arc(spider.x,spider.y,8,0,7);X.stroke();
+  for(let l=0;l<4;l++){const a=l/4*6.3+performance.now()/200;X.beginPath();X.moveTo(spider.x,spider.y);X.lineTo(spider.x+Math.cos(a)*15,spider.y+Math.sin(a)*15);X.stroke();}}
+ // player: little sprayer
+ X.strokeStyle='#ece5d2';X.lineWidth=1.7;X.beginPath();X.moveTo(px,py-10);X.lineTo(px+8,py+8);X.lineTo(px-8,py+8);X.closePath();X.stroke();
+ X.strokeStyle='#e8e2ce';bullets.forEach(b=>{X.beginPath();X.moveTo(b.x,b.y);X.lineTo(b.x,b.y-7);X.stroke();});
+ parts.forEach(p=>{X.globalAlpha=Math.max(p.l,0)*1.4;X.strokeStyle=p.col;X.beginPath();X.moveTo(p.x,p.y);X.lineTo(p.x-p.vx*.03,p.y-p.vy*.03);X.stroke();});X.globalAlpha=1;
+ // HUD
+ X.fillStyle='#ece5d2';X.font='500 17px "IBM Plex Mono"';X.textAlign='left';X.fillText(String(score).padStart(6,'0'),14,24);
+ X.textAlign='right';for(let i=0;i<lives;i++){X.save();X.translate(W-18-i*20,20);X.beginPath();X.moveTo(0,-7);X.lineTo(6,6);X.lineTo(-6,6);X.closePath();X.stroke();X.restore();}
+ X.strokeStyle='rgba(236,229,210,.14)';X.beginPath();X.moveTo(0,PLAY_ROWS*CELL);X.lineTo(W,PLAY_ROWS*CELL);X.stroke();
+ if(state==='title'){X.textAlign='center';X.fillStyle='#ece5d2';X.font='300 40px Fraunces, serif';X.fillText('Millipede Garden',W/2,H/2-40);
+  X.font='400 12px "IBM Plex Mono"';X.fillStyle='#948b74';X.fillText('press enter',W/2,H/2-6);}
+ if(state==='over'){X.textAlign='center';X.fillStyle='#ece5d2';X.font='300 40px Fraunces, serif';X.fillText('Garden Overgrown',W/2,H/2-40);
+  X.font='400 12px "IBM Plex Mono"';X.fillStyle='#948b74';X.fillText('score '+score+' · enter to replant',W/2,H/2-6);}}
+function loop(t){const dt=Math.min((t-last)/1000,.05)||0;last=t;step(dt);draw();requestAnimationFrame(loop);}
+requestAnimationFrame(loop);
+if(location.search.includes('qa=1')){state='play';score=23150;lives=2;spider={x:W*.6,y:PLAY_ROWS*CELL+40,vx:80,ph:1};flea={x:W*.35,y:H*.4};bullets=[{x:px,y:py-30}];burst(W*.5,H*.5,12,'#8fbf7f');for(let i=0;i<240;i++)step(1/60);}
+</script></body></html>
