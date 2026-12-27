@@ -9,6 +9,19 @@ h1{font-family:Fraunces,serif;font-weight:500;font-size:22px;margin:22px 0 2px;l
 canvas{display:block;background:#0b0a07;border-radius:4px}
 .keys{font-family:'IBM Plex Mono',monospace;font-size:11px;color:#948b74;margin-top:12px}
 .keys b{color:#ece5d2;font-weight:500}
+</style><style id="hand">
+body{background:#2f5a33 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .25 0 0 0 0 .12 0 0 0 .13 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");font-family:"Courier Prime",monospace;color:#f4ead0;padding:0 10px 24px;box-sizing:border-box}
+h1{font-family:Rye,serif;font-weight:400;font-size:clamp(30px,8.5vw,52px);color:#e3a33b;text-shadow:3px 3px 0 #1a120a;text-align:center;letter-spacing:.02em;margin:22px 0 4px;line-height:1.1}
+.sub{font-family:"Courier Prime",monospace;font-size:13px;color:#f4ead0;text-align:center;margin-bottom:16px}
+#frame{border:3px solid #e3a33b;outline:2px solid #1a120a;border-radius:22px;background:#15110c;padding:12px;box-shadow:inset 0 0 0 6px #241c12,0 18px 34px -16px #000;max-width:100%;box-sizing:border-box}
+#frame canvas{max-width:100%;height:auto;max-height:66vh;width:auto;border-radius:12px;touch-action:none}
+.keys{font-family:"Courier Prime",monospace;font-size:12px;color:#f4ead0;text-align:center}.keys b{color:#e3a33b}
+#pad{display:none;width:100%;max-width:420px;margin-top:18px;justify-content:space-between;align-items:center;gap:8px;user-select:none;-webkit-user-select:none;touch-action:none}
+#pad .d{display:flex;gap:10px}#pad button{width:62px;height:62px;border-radius:50%;border:3px solid #120d08;background:#2c251c;color:#f4ead0;font:20px serif;box-shadow:0 6px 0 #120d08;touch-action:none;-webkit-tap-highlight-color:transparent;padding:0}
+#pad button.on{transform:translateY(5px);box-shadow:0 1px 0 #120d08}#pad .fire{width:78px;height:78px;background:#b23320;font:700 15px "Courier Prime",monospace}
+#pad .start{width:auto;height:38px;border-radius:20px;padding:0 14px;font:700 13px "Courier Prime",monospace;background:#e3a33b;color:#1a120a}
+@media(pointer:coarse){#pad{display:flex}.keys{display:none}}
+@media(pointer:coarse) and (max-width:420px){#pad button{width:50px;height:50px}#pad .d{gap:6px}#pad .fire{width:66px;height:66px}#pad .start{width:auto;height:36px;padding:0 10px}}
 </style></head><body>
 <h1>MILLIPEDE GARDEN</h1><div class="sub">a garden-pest arcade study · rebuilt by hand</div>
 <div id="frame"><canvas id="c" width="640" height="700"></canvas></div>
@@ -94,11 +107,12 @@ function draw(){X.clearRect(0,0,W,H);
  X.fillStyle='#ece5d2';X.font='500 17px "IBM Plex Mono"';X.textAlign='left';X.fillText(String(score).padStart(6,'0'),14,24);
  X.textAlign='right';for(let i=0;i<lives;i++){X.save();X.translate(W-18-i*20,20);X.beginPath();X.moveTo(0,-7);X.lineTo(6,6);X.lineTo(-6,6);X.closePath();X.stroke();X.restore();}
  X.strokeStyle='rgba(236,229,210,.14)';X.beginPath();X.moveTo(0,PLAY_ROWS*CELL);X.lineTo(W,PLAY_ROWS*CELL);X.stroke();
- if(state==='title'){X.textAlign='center';X.fillStyle='#ece5d2';X.font='300 40px Fraunces, serif';X.fillText('Millipede Garden',W/2,H/2-40);
-  X.font='400 12px "IBM Plex Mono"';X.fillStyle='#948b74';X.fillText('press enter',W/2,H/2-6);}
+ if(state==='title'||state==='over'){X.fillStyle='rgba(12,10,8,.9)';X.fillRect(30,H/2-130,W-60,160);X.fillStyle='#ece5d2';}if(state==='title'){X.textAlign='center';X.fillStyle='#ece5d2';X.font='300 40px Fraunces, serif';X.fillText('Millipede Garden',W/2,H/2-40);
+  X.font='400 '+(innerWidth<700?30:14)+'px "Courier Prime"';X.fillStyle='#948b74';X.fillText((matchMedia('(pointer:coarse)').matches?'tap start':'press enter'),W/2,H/2-6);}
  if(state==='over'){X.textAlign='center';X.fillStyle='#ece5d2';X.font='300 40px Fraunces, serif';X.fillText('Garden Overgrown',W/2,H/2-40);
-  X.font='400 12px "IBM Plex Mono"';X.fillStyle='#948b74';X.fillText('score '+score+' · enter to replant',W/2,H/2-6);}}
+  X.font='400 '+(innerWidth<700?30:14)+'px "Courier Prime"';X.fillStyle='#948b74';X.fillText('score '+score+' · enter to replant',W/2,H/2-6);}}
 function loop(t){const dt=Math.min((t-last)/1000,.05)||0;last=t;step(dt);draw();requestAnimationFrame(loop);}
 requestAnimationFrame(loop);
 if(location.search.includes('qa=1')){state='play';score=23150;lives=2;spider={x:W*.6,y:PLAY_ROWS*CELL+40,vx:80,ph:1};flea={x:W*.35,y:H*.4};bullets=[{x:px,y:py-30}];burst(W*.5,H*.5,12,'#8fbf7f');for(let i=0;i<240;i++)step(1/60);}
-</script></body></html>
+</script><div id="pad"><div class="d"><button data-k="ArrowLeft" aria-label="ArrowLeft">◀</button><button data-k="ArrowUp" aria-label="ArrowUp">▲</button><button data-k="ArrowDown" aria-label="ArrowDown">▼</button><button data-k="ArrowRight" aria-label="ArrowRight">▶</button></div><button class="start" data-k="Enter">start</button><button class="fire" data-k=" ">fire</button></div><script>for(const b of document.querySelectorAll('#pad button')){const k=b.dataset.k,f=(t)=>dispatchEvent(new KeyboardEvent(t,{key:k}));
+b.addEventListener('pointerdown',e=>{e.preventDefault();b.classList.add('on');f('keydown')});for(const t of['pointerup','pointercancel','pointerleave'])b.addEventListener(t,()=>{if(b.classList.contains('on')){b.classList.remove('on');f('keyup')}});b.addEventListener('contextmenu',e=>e.preventDefault())}</script></body></html>
